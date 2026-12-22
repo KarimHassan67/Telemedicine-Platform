@@ -1,0 +1,798 @@
+@startchen
+
+<style>
+chenDiagram {
+  entity {
+    BackgroundColor #ffffff
+    LineColor #0f172a
+    LineThickness 2
+  }
+  relationship {
+    BackgroundColor #fef3c7
+    LineColor #b45309
+  }
+  attribute {
+    BackgroundColor #f1f5f9
+    LineColor #475569
+  }
+}
+</style>
+
+' ==========================================
+' 1. USERS & ACCESS CONTROL (1 - 9)
+' ==========================================
+entity User {
+  User_ID <<key>>
+  Name
+  Email
+  Password_Hash
+  Phone
+  Status
+}
+
+entity Patient {
+  DOB
+  Gender
+  Blood_Type
+  National_ID
+}
+
+entity Doctor {
+  License_No
+  Experience_Years
+  Consultation_Fee
+  Bio
+}
+
+entity Admin {
+  Admin_Level
+  Department
+}
+
+relationship ISA {
+}
+
+User =1= ISA
+ISA =1= Patient
+ISA =1= Doctor
+ISA =1= Admin
+
+entity Role {
+  Role_ID <<key>>
+  Role_Name
+}
+
+entity Permission {
+  Permission_ID <<key>>
+  Action_Name
+}
+
+entity Role_Permission {
+  Assigned_At
+}
+
+entity Audit_Log {
+  Log_ID <<key>>
+  Action
+  Target_Record
+  Timestamp
+}
+
+entity Notification {
+  Notification_ID <<key>>
+  Type
+  Text
+  Read_Status
+  Created_At
+}
+
+relationship Has_Role {
+}
+relationship Grants {
+}
+relationship Assigned_To {
+}
+relationship Generates {
+}
+relationship Receives {
+}
+
+User =N= Has_Role
+Has_Role -1- Role
+Role -1- Grants
+Grants =N= Role_Permission
+Permission -1- Assigned_To
+Assigned_To =N= Role_Permission
+User -1- Generates
+Generates =N= Audit_Log
+User -1- Receives
+Receives =N= Notification
+
+' ==========================================
+' 2. DOCTORS & CLINICS (10 - 14)
+' ==========================================
+entity Specialty {
+  Specialty_ID <<key>>
+  Specialty_Name
+}
+
+entity Doctor_Specialty {
+  Is_Primary
+}
+
+entity Doctor_Qualification <<weak>> {
+  Degree <<key>>
+  Institution <<key>>
+  Grad_Year
+}
+
+entity Clinic {
+  Clinic_ID <<key>>
+  Clinic_Name
+  Address
+  Phone
+}
+
+entity Doctor_Clinic {
+  Start_Date
+  Clinic_Role
+}
+
+relationship Has_Spec {
+}
+relationship Includes {
+}
+relationship Holds_Qual <<identifying>> {
+}
+relationship Affiliated {
+}
+relationship Hosts {
+}
+
+Doctor -1- Has_Spec
+Has_Spec =N= Doctor_Specialty
+Specialty -1- Includes
+Includes =N= Doctor_Specialty
+Doctor -1- Holds_Qual
+Holds_Qual =N= Doctor_Qualification
+Doctor -1- Affiliated
+Affiliated =N= Doctor_Clinic
+Clinic -1- Hosts
+Hosts =N= Doctor_Clinic
+
+' ==========================================
+' 3. SCHEDULING & APPOINTMENTS (15 - 19)
+' ==========================================
+entity Doctor_Schedule {
+  Schedule_ID <<key>>
+  Day_Of_Week
+  Start_Time
+  End_Time
+  Slot_Length
+}
+
+entity Schedule_Exception {
+  Exception_ID <<key>>
+  Exception_Date
+  Start_Time
+  End_Time
+  Reason
+}
+
+entity Appointment {
+  Appointment_ID <<key>>
+  Appt_DateTime
+  Status
+  Fee
+}
+
+entity Appointment_Status_Log <<weak>> {
+  Changed_At <<key>>
+  Old_Status
+  New_Status
+}
+
+entity Waiting_List {
+  Requested_Date
+  Priority
+}
+
+relationship Defines {
+}
+relationship Overrides {
+}
+relationship Books {
+}
+relationship Conducts {
+}
+relationship Follow_Up_Of {
+}
+relationship Logs_Status <<identifying>> {
+}
+relationship Queues_In {
+}
+relationship Waits_For {
+}
+
+Doctor -1- Defines
+Defines =N= Doctor_Schedule
+Doctor -1- Overrides
+Overrides =N= Schedule_Exception
+Patient -1- Books
+Books =N= Appointment
+Doctor -1- Conducts
+Conducts =N= Appointment
+Appointment -1- Follow_Up_Of
+Follow_Up_Of -N- Appointment
+Appointment -1- Logs_Status
+Logs_Status =N= Appointment_Status_Log
+Patient -1- Queues_In
+Queues_In =N= Waiting_List
+Doctor -1- Waits_For
+Waits_For =N= Waiting_List
+
+' ==========================================
+' 4. TRIAGE & SYMPTOM MATCHING (20 - 23)
+' ==========================================
+entity Symptom {
+  Symptom_ID <<key>>
+  Symptom_Name
+}
+
+entity Triage_Session {
+  Triage_ID <<key>>
+  Session_Date
+  Urgency_Level
+  Result
+}
+
+entity Triage_Symptom_Entry {
+  Severity
+  Duration
+}
+
+entity Symptom_Specialty_Map {
+  Match_Weight
+}
+
+relationship Starts {
+}
+relationship Leads_To {
+}
+relationship Logs_Symp {
+}
+relationship Reported_In {
+}
+relationship Maps_To {
+}
+relationship Matched_By {
+}
+
+Patient -1- Starts
+Starts =N= Triage_Session
+Triage_Session -1- Leads_To
+Leads_To -1- Appointment
+Triage_Session -1- Logs_Symp
+Logs_Symp =N= Triage_Symptom_Entry
+Symptom -1- Reported_In
+Reported_In =N= Triage_Symptom_Entry
+Symptom -1- Maps_To
+Maps_To =N= Symptom_Specialty_Map
+Specialty -1- Matched_By
+Matched_By =N= Symptom_Specialty_Map
+
+' ==========================================
+' 5. CONSULTATIONS & EHR (24 - 32)
+' ==========================================
+entity Video_Session {
+  Session_ID <<key>>
+  Room_Link
+  Start_Time
+  End_Time
+  Duration <<derived>>
+  Connection_Quality
+}
+
+entity Consultation_Record {
+  Record_ID <<key>>
+  Complaint
+  Examination
+  Advice
+  Outcome
+}
+
+entity Diagnosis {
+  ICD10_Code <<key>>
+  Disease_Name
+}
+
+entity Consultation_Diagnosis {
+  Is_Primary
+  Diag_Notes
+}
+
+entity Medical_History {
+  History_ID <<key>>
+  Condition
+  Since_When
+  Notes
+}
+
+entity Allergy {
+  Allergy_ID <<key>>
+  Allergen
+  Reaction
+  Severity
+}
+
+entity Vital_Signs {
+  Vital_ID <<key>>
+  Systolic_BP
+  Diastolic_BP
+  Heart_Rate
+  Temperature
+  Weight
+  Oxygen_Level
+  Timestamp
+}
+
+entity Medical_Attachment {
+  Attachment_ID <<key>>
+  File_Type
+  File_URL
+  Uploaded_At
+}
+
+entity Review_Rating {
+  Review_ID <<key>>
+  Rating
+  Comment
+  Review_Date
+}
+
+relationship Has_Video {
+}
+relationship Produces {
+}
+relationship Has_Diag {
+}
+relationship Assigned_In {
+}
+relationship Has_History {
+}
+relationship Has_Allergy {
+}
+relationship Records_Vitals {
+}
+relationship Uploads {
+}
+relationship Attached_To {
+}
+relationship Rated_By {
+}
+
+Appointment -1- Has_Video
+Has_Video =1= Video_Session
+Appointment -1- Produces
+Produces =1= Consultation_Record
+Consultation_Record -1- Has_Diag
+Has_Diag =N= Consultation_Diagnosis
+Diagnosis -1- Assigned_In
+Assigned_In =N= Consultation_Diagnosis
+Patient -1- Has_History
+Has_History =N= Medical_History
+Patient -1- Has_Allergy
+Has_Allergy =N= Allergy
+Patient -1- Records_Vitals
+Records_Vitals =N= Vital_Signs
+Patient -1- Uploads
+Uploads =N= Medical_Attachment
+Consultation_Record -1- Attached_To
+Attached_To -N- Medical_Attachment
+Appointment -1- Rated_By
+Rated_By =1= Review_Rating
+
+' ==========================================
+' 6. E-PRESCRIPTIONS & LABS (33 - 40)
+' ==========================================
+entity Prescription {
+  Prescription_ID <<key>>
+  Issue_Date
+  Validity
+  QR_Code
+}
+
+entity Medication {
+  Medication_ID <<key>>
+  Name
+  Generic_Name
+  Form
+  Strength
+}
+
+entity Prescription_Item <<weak>> {
+  Item_Seq <<key>>
+  Dosage
+  Frequency
+  Duration
+}
+
+entity Drug_Interaction {
+  Interaction_ID <<key>>
+  Severity
+  Warning_Desc
+}
+
+entity Pharmacy {
+  Pharmacy_ID <<key>>
+  Name
+  Address
+  Contact
+}
+
+entity Lab_Test {
+  Lab_Test_ID <<key>>
+  Test_Name
+  Normal_Range
+}
+
+entity Lab_Test_Order {
+  Order_ID <<key>>
+  Order_Date
+  Status
+}
+
+entity Lab_Result <<weak>> {
+  Result_Date <<key>>
+  Value
+  Unit
+  Abnormal_Flag
+}
+
+relationship Issues {
+}
+relationship Contains_Item <<identifying>> {
+}
+relationship Prescribes {
+}
+relationship Drug_A {
+}
+relationship Drug_B {
+}
+relationship Fills {
+}
+relationship Orders_Lab {
+}
+relationship Tests_For {
+}
+relationship Yields_Result <<identifying>> {
+}
+
+Consultation_Record -1- Issues
+Issues =1= Prescription
+Prescription -1- Contains_Item
+Contains_Item =N= Prescription_Item
+Medication -1- Prescribes
+Prescribes =N= Prescription_Item
+Medication -1- Drug_A
+Drug_A =N= Drug_Interaction
+Medication -1- Drug_B
+Drug_B =N= Drug_Interaction
+Pharmacy -1- Fills
+Fills -N- Prescription
+Consultation_Record -1- Orders_Lab
+Orders_Lab =N= Lab_Test_Order
+Lab_Test -1- Tests_For
+Tests_For =N= Lab_Test_Order
+Lab_Test_Order -1- Yields_Result
+Yields_Result =1= Lab_Result
+
+' ==========================================
+' 7. MESSAGING (41 - 42)
+' ==========================================
+entity Chat_Thread {
+  Thread_ID <<key>>
+  Creation_Date
+  Status
+}
+
+entity Message {
+  Message_ID <<key>>
+  Sender
+  Text
+  Attachment
+  Sent_Time
+  Read_Flag
+}
+
+relationship Initiates {
+}
+relationship Participates {
+}
+relationship Contains_Msg {
+}
+
+Patient -1- Initiates
+Initiates =N= Chat_Thread
+Doctor -1- Participates
+Participates =N= Chat_Thread
+Chat_Thread -1- Contains_Msg
+Contains_Msg =N= Message
+
+' ==========================================
+' 8. BILLING, PAYMENTS & INSURANCE (43 - 50)
+' ==========================================
+entity Invoice {
+  Invoice_ID <<key>>
+  Invoice_Number
+  Invoice_Date
+  Totals
+  Tax
+  Status
+}
+
+entity Invoice_Item <<weak>> {
+  Line_No <<key>>
+  Description
+  Line_Amount
+}
+
+entity Payment_Method {
+  Method_ID <<key>>
+  Method_Name
+}
+
+entity Payment {
+  Payment_ID <<key>>
+  Gateway_Tx_ID
+  Amount
+  Payment_Date
+  Status
+}
+
+entity Refund {
+  Refund_ID <<key>>
+  Amount
+  Reason
+  Status
+}
+
+entity Coupon {
+  Coupon_Code <<key>>
+  Discount_Value
+  Expiry_Date
+  Usage_Limit
+}
+
+entity Insurance_Provider {
+  Provider_ID <<key>>
+  Provider_Name
+  Contact
+  Coverage_Rules
+}
+
+entity Insurance_Policy {
+  Policy_ID <<key>>
+  Policy_Number
+  Coverage_Pct
+  Validity_Dates
+}
+
+relationship Billed_By {
+}
+relationship Includes_Line <<identifying>> {
+}
+relationship Paid_By {
+}
+relationship Uses_Method {
+}
+relationship Refunded_By {
+}
+relationship Discounts {
+}
+relationship Holds_Policy {
+}
+relationship Issues_Policy {
+}
+relationship Covers {
+}
+
+Appointment -1- Billed_By
+Billed_By =1= Invoice
+Invoice -1- Includes_Line
+Includes_Line =N= Invoice_Item
+Invoice -1- Paid_By
+Paid_By =N= Payment
+Payment_Method -1- Uses_Method
+Uses_Method =N= Payment
+Payment -1- Refunded_By
+Refunded_By =N= Refund
+Coupon -1- Discounts
+Discounts -N- Invoice
+Patient -1- Holds_Policy
+Holds_Policy =N= Insurance_Policy
+Insurance_Provider -1- Issues_Policy
+Issues_Policy =N= Insurance_Policy
+Insurance_Policy -1- Covers
+Covers -N- Invoice
+
+' ==========================================
+' 9. REMOTE MONITORING, AI & CONSENT (51 - 61)
+' ==========================================
+entity Health_Device {
+  Device_ID <<key>>
+  Serial_No
+  Device_Type
+  Manufacturer
+  Model_No
+  Connectivity
+  Status
+}
+
+entity Patient_Device {
+  Patient_Device_ID <<key>>
+  Device_Label
+  Assigned_At
+  Unassigned_At
+  Is_Active
+}
+
+entity Device_Reading {
+  Reading_ID <<key>>
+  Metric
+  Measured_Value
+  Unit
+  Recorded_At
+  Quality_Flag
+}
+
+entity Monitoring_Plan {
+  Plan_ID <<key>>
+  Start_Date
+  End_Date
+  Frequency
+  Instructions
+  Status
+}
+
+entity Monitoring_Threshold <<weak>> {
+  Metric <<key>>
+  Min_Value
+  Max_Value
+  Alert_Severity
+}
+
+entity Health_Alert {
+  Alert_ID <<key>>
+  Alert_Time
+  Severity
+  Message
+  Status
+  Acknowledged_At
+}
+
+entity Consultation_Type {
+  Type_ID <<key>>
+  Type_Name
+  Duration_Minutes
+  Base_Fee
+  Description
+}
+
+entity Referral {
+  Referral_ID <<key>>
+  Referral_Date
+  Reason
+  Urgency
+  Status
+  Notes
+}
+
+entity AI_Model {
+  Model_ID <<key>>
+  Model_Name
+  Version_No
+  Purpose
+  Accuracy_Score
+  Last_Trained_On
+  Status
+}
+
+entity AI_Recommendation {
+  Recommendation_ID <<key>>
+  Generated_At
+  Recommendation_Text
+  Confidence_Score
+  Accepted_Flag
+  Doctor_Feedback
+}
+
+entity Consent_Record {
+  Consent_ID <<key>>
+  Consent_Type
+  Scope_Desc
+  Granted_At
+  Expires_At
+  Is_Granted
+  Signature_Method
+}
+
+relationship Registers {
+}
+relationship Linked_As {
+}
+relationship Captures {
+}
+relationship Sources_Vitals {
+}
+relationship Monitors {
+}
+relationship Prescribes_Plan {
+}
+relationship Sets_Threshold <<identifying>> {
+}
+relationship Triggers {
+}
+relationship Governs {
+}
+relationship Escalates_To {
+}
+relationship Classifies {
+}
+relationship Refers_From {
+}
+relationship Receives_Referral {
+}
+relationship For_Spec {
+}
+relationship Produces_Rec {
+}
+relationship Suggests {
+}
+relationship Recommends_Med {
+}
+relationship Grants_Consent {
+}
+relationship Shared_With {
+}
+
+Patient -1- Registers
+Registers =N= Patient_Device
+Health_Device -1- Linked_As
+Linked_As =N= Patient_Device
+Patient_Device -1- Captures
+Captures =N= Device_Reading
+Vital_Signs -1- Sources_Vitals
+Sources_Vitals =N= Device_Reading
+Patient -1- Monitors
+Monitors =N= Monitoring_Plan
+Doctor -1- Prescribes_Plan
+Prescribes_Plan =N= Monitoring_Plan
+Monitoring_Plan -1- Sets_Threshold
+Sets_Threshold =N= Monitoring_Threshold
+Device_Reading -1- Triggers
+Triggers =N= Health_Alert
+Monitoring_Plan -1- Governs
+Governs =N= Health_Alert
+Health_Alert -1- Escalates_To
+Escalates_To -1- Appointment
+Consultation_Type -1- Classifies
+Classifies =N= Appointment
+Consultation_Record -1- Refers_From
+Refers_From =N= Referral
+Doctor -1- Receives_Referral
+Receives_Referral =N= Referral
+Specialty -1- For_Spec
+For_Spec =N= Referral
+AI_Model -1- Produces_Rec
+Produces_Rec =N= AI_Recommendation
+Consultation_Record -1- Suggests
+Suggests =N= AI_Recommendation
+Medication -1- Recommends_Med
+Recommends_Med =N= AI_Recommendation
+Patient -1- Grants_Consent
+Grants_Consent =N= Consent_Record
+Doctor -1- Shared_With
+Shared_With =N= Consent_Record
+
+@endchen

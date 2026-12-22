@@ -1,0 +1,83 @@
+RELATIONAL SCHEMA MAPPING (61 relations)
+Notation: PK = primary key (underline it in your report), FK = foreign key -> relation. PK attributes written with the marker __X__.
+Mapped from the 61-entity Chen ERD (sections 1-9). 3NF fix applied: Vital_Signs uses Systolic_BP / Diastolic_BP.
+
+-- Users & access control (ISA mapped with option 8A: one relation per subclass, PK = FK to superclass; ISA is total, disjoint) --
+ROLE(__Role_ID__, Role_Name)
+PERMISSION(__Permission_ID__, Action_Name)
+ROLE_PERMISSION(__Role_ID__, __Permission_ID__, Assigned_At)   FK: Role_ID -> ROLE ; Permission_ID -> PERMISSION   [M:N via Grants/Assigned_To]
+USER(__User_ID__, Name, Email, Password_Hash, Phone, Status, Role_ID)   FK: Role_ID -> ROLE   [Has_Role N:1]
+PATIENT(__User_ID__, DOB, Gender, Blood_Type, National_ID)   FK: User_ID -> USER
+DOCTOR(__User_ID__, License_No, Experience_Years, Consultation_Fee, Bio)   FK: User_ID -> USER
+ADMIN(__User_ID__, Admin_Level, Department)   FK: User_ID -> USER
+AUDIT_LOG(__Log_ID__, Action, Target_Record, Timestamp, User_ID)   FK: User_ID -> USER   [Generates 1:N]
+NOTIFICATION(__Notification_ID__, Type, Text, Read_Status, Created_At, User_ID)   FK: User_ID -> USER   [Receives 1:N]
+
+-- Doctors & clinics --
+SPECIALTY(__Specialty_ID__, Specialty_Name)
+DOCTOR_SPECIALTY(__Doctor_ID__, __Specialty_ID__, Is_Primary)   FK: Doctor_ID -> DOCTOR ; Specialty_ID -> SPECIALTY   [M:N]
+DOCTOR_QUALIFICATION(__Doctor_ID__, __Degree__, __Institution__, Grad_Year)   FK: Doctor_ID -> DOCTOR   [weak entity: owner key + partial key (Degree, Institution)]
+CLINIC(__Clinic_ID__, Clinic_Name, Address, Phone)
+DOCTOR_CLINIC(__Doctor_ID__, __Clinic_ID__, Start_Date, Clinic_Role)   FK: Doctor_ID -> DOCTOR ; Clinic_ID -> CLINIC   [M:N]
+
+-- Scheduling & appointments --
+DOCTOR_SCHEDULE(__Schedule_ID__, Day_Of_Week, Start_Time, End_Time, Slot_Length, Doctor_ID)   FK: Doctor_ID -> DOCTOR
+SCHEDULE_EXCEPTION(__Exception_ID__, Exception_Date, Start_Time, End_Time, Reason, Doctor_ID)   FK: Doctor_ID -> DOCTOR
+CONSULTATION_TYPE(__Type_ID__, Type_Name, Duration_Minutes, Base_Fee, Description)   [lookup relation; replaces Appointment.Appt_Type, see Classifies]
+APPOINTMENT(__Appointment_ID__, Appt_DateTime, Status, Fee, Patient_ID, Doctor_ID, Type_ID, Follow_Up_Of_ID, Triage_ID)
+   FK: Patient_ID -> PATIENT ; Doctor_ID -> DOCTOR ; Type_ID -> CONSULTATION_TYPE ; Follow_Up_Of_ID -> APPOINTMENT (recursive, nullable) ; Triage_ID -> TRIAGE_SESSION (unique, nullable)
+APPOINTMENT_STATUS_LOG(__Appointment_ID__, __Changed_At__, Old_Status, New_Status)   FK: Appointment_ID -> APPOINTMENT   [weak entity]
+WAITING_LIST(__Patient_ID__, __Doctor_ID__, __Requested_Date__, Priority)   FK: Patient_ID -> PATIENT ; Doctor_ID -> DOCTOR   [entity with no own key, owned by two 1:N relationships]
+
+-- Triage --
+SYMPTOM(__Symptom_ID__, Symptom_Name)
+TRIAGE_SESSION(__Triage_ID__, Session_Date, Urgency_Level, Result, Patient_ID)   FK: Patient_ID -> PATIENT
+TRIAGE_SYMPTOM_ENTRY(__Triage_ID__, __Symptom_ID__, Severity, Duration)   FK: Triage_ID -> TRIAGE_SESSION ; Symptom_ID -> SYMPTOM
+SYMPTOM_SPECIALTY_MAP(__Symptom_ID__, __Specialty_ID__, Match_Weight)   FK: Symptom_ID -> SYMPTOM ; Specialty_ID -> SPECIALTY
+
+-- Consultations & EHR --
+VIDEO_SESSION(__Session_ID__, Room_Link, Start_Time, End_Time, Connection_Quality, Appointment_ID)   FK: Appointment_ID -> APPOINTMENT (unique, 1:1)   [Duration is DERIVED = End_Time - Start_Time, not stored as a base attribute]
+CONSULTATION_RECORD(__Record_ID__, Complaint, Examination, Advice, Outcome, Appointment_ID)   FK: Appointment_ID -> APPOINTMENT (unique, 1:1)
+DIAGNOSIS(__ICD10_Code__, Disease_Name)
+CONSULTATION_DIAGNOSIS(__Record_ID__, __ICD10_Code__, Is_Primary, Diag_Notes)   FK: Record_ID -> CONSULTATION_RECORD ; ICD10_Code -> DIAGNOSIS
+MEDICAL_HISTORY(__History_ID__, Condition, Since_When, Notes, Patient_ID)   FK: Patient_ID -> PATIENT
+ALLERGY(__Allergy_ID__, Allergen, Reaction, Severity, Patient_ID)   FK: Patient_ID -> PATIENT
+VITAL_SIGNS(__Vital_ID__, Systolic_BP, Diastolic_BP, Heart_Rate, Temperature, Weight, Oxygen_Level, Timestamp, Patient_ID)   FK: Patient_ID -> PATIENT
+MEDICAL_ATTACHMENT(__Attachment_ID__, File_Type, File_URL, Uploaded_At, Patient_ID, Record_ID)   FK: Patient_ID -> PATIENT ; Record_ID -> CONSULTATION_RECORD (nullable)
+REVIEW_RATING(__Review_ID__, Rating, Comment, Review_Date, Appointment_ID)   FK: Appointment_ID -> APPOINTMENT (unique, 1:1)
+
+-- Prescriptions & labs --
+PHARMACY(__Pharmacy_ID__, Name, Address, Contact)
+PRESCRIPTION(__Prescription_ID__, Issue_Date, Validity, QR_Code, Record_ID, Pharmacy_ID)   FK: Record_ID -> CONSULTATION_RECORD (unique, 1:1) ; Pharmacy_ID -> PHARMACY (nullable)
+MEDICATION(__Medication_ID__, Name, Generic_Name, Form, Strength)
+PRESCRIPTION_ITEM(__Prescription_ID__, __Item_Seq__, Dosage, Frequency, Duration, Medication_ID)   FK: Prescription_ID -> PRESCRIPTION ; Medication_ID -> MEDICATION   [weak entity]
+DRUG_INTERACTION(__Interaction_ID__, Severity, Warning_Desc, Medication_A_ID, Medication_B_ID)   FK: Medication_A_ID -> MEDICATION ; Medication_B_ID -> MEDICATION
+LAB_TEST(__Lab_Test_ID__, Test_Name, Normal_Range)
+LAB_TEST_ORDER(__Order_ID__, Order_Date, Status, Record_ID, Lab_Test_ID)   FK: Record_ID -> CONSULTATION_RECORD ; Lab_Test_ID -> LAB_TEST
+LAB_RESULT(__Order_ID__, __Result_Date__, Value, Unit, Abnormal_Flag)   FK: Order_ID -> LAB_TEST_ORDER   [weak entity, 1:1 identifying]
+
+-- Messaging --
+CHAT_THREAD(__Thread_ID__, Creation_Date, Status, Patient_ID, Doctor_ID)   FK: Patient_ID -> PATIENT ; Doctor_ID -> DOCTOR
+MESSAGE(__Message_ID__, Sender_ID, Text, Attachment, Sent_Time, Read_Flag, Thread_ID)   FK: Sender_ID -> USER ; Thread_ID -> CHAT_THREAD
+
+-- Billing & insurance --
+COUPON(__Coupon_Code__, Discount_Value, Expiry_Date, Usage_Limit)
+INSURANCE_PROVIDER(__Provider_ID__, Provider_Name, Contact, Coverage_Rules)
+INSURANCE_POLICY(__Policy_ID__, Policy_Number, Coverage_Pct, Valid_From, Valid_To, Patient_ID, Provider_ID)   FK: Patient_ID -> PATIENT ; Provider_ID -> INSURANCE_PROVIDER   [Validity_Dates composite -> Valid_From, Valid_To]
+INVOICE(__Invoice_ID__, Invoice_Number, Invoice_Date, Totals, Tax, Status, Appointment_ID, Coupon_Code, Policy_ID)   FK: Appointment_ID -> APPOINTMENT (unique, 1:1) ; Coupon_Code -> COUPON (nullable) ; Policy_ID -> INSURANCE_POLICY (nullable)
+INVOICE_ITEM(__Invoice_ID__, __Line_No__, Description, Line_Amount)   FK: Invoice_ID -> INVOICE   [weak entity]
+PAYMENT_METHOD(__Method_ID__, Method_Name)
+PAYMENT(__Payment_ID__, Gateway_Tx_ID, Amount, Payment_Date, Status, Invoice_ID, Method_ID)   FK: Invoice_ID -> INVOICE ; Method_ID -> PAYMENT_METHOD
+REFUND(__Refund_ID__, Amount, Reason, Status, Payment_ID)   FK: Payment_ID -> PAYMENT
+
+-- Remote monitoring, AI & consent --
+HEALTH_DEVICE(__Device_ID__, Serial_No, Device_Type, Manufacturer, Model_No, Connectivity, Status)   [strong entity; Serial_No is a candidate key]
+PATIENT_DEVICE(__Patient_Device_ID__, Device_Label, Assigned_At, Unassigned_At, Is_Active, Patient_ID, Device_ID)   FK: Patient_ID -> PATIENT ; Device_ID -> HEALTH_DEVICE   [associative entity resolving the M:N Registers/Linked_As pair]
+DEVICE_READING(__Reading_ID__, Metric, Measured_Value, Unit, Recorded_At, Quality_Flag, Patient_Device_ID, Vital_ID)   FK: Patient_Device_ID -> PATIENT_DEVICE ; Vital_ID -> VITAL_SIGNS (nullable, Sources_Vitals)
+MONITORING_PLAN(__Plan_ID__, Start_Date, End_Date, Frequency, Instructions, Status, Patient_ID, Doctor_ID)   FK: Patient_ID -> PATIENT ; Doctor_ID -> DOCTOR
+MONITORING_THRESHOLD(__Plan_ID__, __Metric__, Min_Value, Max_Value, Alert_Severity)   FK: Plan_ID -> MONITORING_PLAN   [weak entity: owner key Plan_ID + partial key Metric]
+HEALTH_ALERT(__Alert_ID__, Alert_Time, Severity, Message, Status, Acknowledged_At, Reading_ID, Plan_ID, Appointment_ID)   FK: Reading_ID -> DEVICE_READING ; Plan_ID -> MONITORING_PLAN ; Appointment_ID -> APPOINTMENT (unique, nullable, Escalates_To)
+REFERRAL(__Referral_ID__, Referral_Date, Reason, Urgency, Status, Notes, Record_ID, Doctor_ID, Specialty_ID)   FK: Record_ID -> CONSULTATION_RECORD ; Doctor_ID -> DOCTOR ; Specialty_ID -> SPECIALTY
+AI_MODEL(__Model_ID__, Model_Name, Version_No, Purpose, Accuracy_Score, Last_Trained_On, Status)   [UNIQUE (Model_Name, Version_No) as a candidate key]
+AI_RECOMMENDATION(__Recommendation_ID__, Generated_At, Recommendation_Text, Confidence_Score, Accepted_Flag, Doctor_Feedback, Model_ID, Record_ID, Medication_ID)   FK: Model_ID -> AI_MODEL ; Record_ID -> CONSULTATION_RECORD ; Medication_ID -> MEDICATION (nullable, Recommends_Med)
+CONSENT_RECORD(__Consent_ID__, Consent_Type, Scope_Desc, Granted_At, Expires_At, Is_Granted, Signature_Method, Patient_ID, Doctor_ID)   FK: Patient_ID -> PATIENT ; Doctor_ID -> DOCTOR (nullable, Shared_With)

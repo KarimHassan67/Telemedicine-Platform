@@ -1,0 +1,54 @@
+USE telemedicine;
+
+-- 1. Confirm MySQL 8 server version
+SELECT VERSION() AS mysql_version;
+
+-- 2. Verify exact table count (expected: 61)
+SELECT COUNT(*) AS table_count
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'telemedicine'
+  AND TABLE_TYPE = 'BASE TABLE';
+
+-- 3. Verify total foreign key count and deferred fk_appointment_triage constraint
+SELECT COUNT(*) AS total_foreign_keys
+FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+WHERE TABLE_SCHEMA = 'telemedicine'
+  AND CONSTRAINT_TYPE = 'FOREIGN KEY';
+
+SELECT
+  CONSTRAINT_NAME,
+  TABLE_NAME,
+  COLUMN_NAME,
+  REFERENCED_TABLE_NAME,
+  REFERENCED_COLUMN_NAME
+FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+WHERE TABLE_SCHEMA = 'telemedicine'
+  AND LOWER(CONSTRAINT_NAME) = 'fk_appointment_triage';
+
+-- 4. Verify MySQL 8 CHECK constraint on Review_Rating
+SELECT
+  tc.TABLE_NAME,
+  cc.CONSTRAINT_NAME,
+  cc.CHECK_CLAUSE
+FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS cc
+JOIN INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
+  ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA
+ AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
+WHERE cc.CONSTRAINT_SCHEMA = 'telemedicine'
+  AND LOWER(tc.TABLE_NAME) = 'review_rating';
+
+-- 5. Verify MySQL 8 VIRTUAL GENERATED column Duration on Video_Session
+SELECT
+  TABLE_NAME,
+  COLUMN_NAME,
+  DATA_TYPE,
+  EXTRA,
+  GENERATION_EXPRESSION
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = 'telemedicine'
+  AND LOWER(TABLE_NAME) = 'video_session'
+  AND LOWER(COLUMN_NAME) = 'duration';
+
+-- 6. List all tables in telemedicine
+SHOW TABLES; 
+
